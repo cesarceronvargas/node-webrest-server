@@ -1,77 +1,72 @@
 
 import type { Request, Response } from 'express';
 
-const todos =[
-    
-    {id: 1, text: 'buy milk', completedAt: new Date()},
-    {id: 2, text: 'buy bread', completedAt: null},
-    {id: 3, text: 'buy butter', completedAt: new Date()},
-    
-];
+import { CreateTodoDto, UpdateTodoDto } from '../../domain/dtos/index.js';
+
+import { CreateTodo, GetTodos, UpdateTodo, GetTodo, DeleteTodo } from '../../domain/index.js';
+
+import { TodoRepository } from '../../domain/repositories/todo.repository.js';
+
+
 
 export class TodosController{
 
     //* DI dependencies injectios
-    constructor(){}
+    constructor(
+        private readonly todoRepository: TodoRepository
+    ){}
 
     public getTodos = (req: Request, res: Response) => {
-        return res.json(todos);
+        
+        new GetTodos( this.todoRepository )
+            .execute()
+            .then( todos => res.json(todos) )
+            .catch( error => res.status(400).json({error}) );
     }
 
     public getTodoById = (req: Request<{ id: string }>, res: Response) => {
         const id = +req.params.id;
-        if( isNaN(id) ) return res.status(400).json({ error: 'id argument is not a number'});
-
-        const todo = todos.find( todo => todo.id === id );
-
-        ( todo )
-            ? res.json( todo )
-            : res.status(404).json({ error: `Todo with id ${ id } not found` });
+        
+        new GetTodo(this.todoRepository)
+            .execute(id)
+            .then( todo => res.json(todo) )
+            .catch( error => res.status(400).json({error}) );
     }
 
     public createTodo = (req: Request, res: Response) => {
-        const { text} = req.body;
-        if ( !text ) return res.status(400).json({error: 'Text property is required' });
+        const [error, createTodoDto] = CreateTodoDto.create(req.body);
+        if ( error ) return res.status(400).json({error});
 
-        const newTodo = {
-            id: todos.length + 1,
-            text: text,
-            completedAt: null
-        }
-        todos.push(newTodo);
-        res.json( newTodo );        
+        new CreateTodo(this.todoRepository)
+            .execute( createTodoDto! )
+            .then( todo => res.json(todo))
+            .catch( error => res.status(400).json({error}))
+        
     }
 
 
     public updateTodo = (req: Request<{ id: string }>, res: Response) => {
         const id = +req.params.id;
-        if( isNaN(id) ) return res.status(400).json({ error: 'id argument is not a number'});
-        const todo = todos.find( todo => todo.id === id );
-        if ( !todo ) return res.status(400).json({error: `Todo with id ${id} not found` });
-
-        const { text, completedAt } = req.body;
-        if ( !text ) return res.status(400).json({error: 'Text property is required' });
-
-        todo.text = text || todo.text;
-
-        ( completedAt === 'null' )
-            ? todo.completedAt = null
-            : todo.completedAt = new Date( completedAt || todo.completedAt )
-
-        res.json( todo );
+        const [error, updateTodoDto] = UpdateTodoDto.create({...req.body, id});
+        if ( error ) return res.status(400).json({ error });
         
+        new UpdateTodo( this.todoRepository )
+            .execute( updateTodoDto! )
+            .then( todo => res.json(todo))
+            .catch( error => res.status(400).json({error}));
     }
 
 
     public deleteTodo = (req: Request<{ id: string }>, res: Response) => {
 
         const id = +req.params.id;
-        if( isNaN(id) ) return res.status(400).json({ error: 'id argument is not a number'});
-        const todo = todos.find( todo => todo.id === id );
-        if ( !todo ) return res.status(404).json({error: `Todo with id ${id} not found` });
+        
+        new DeleteTodo( this.todoRepository)
+            .execute(id)
+            .then( todo => res.json(todo) )
+            .catch( error => res.status(400).json({error}));
 
-        todos.splice( todos.indexOf(todo), 1);
-        res.json( todo );
+
     }
 
 }
